@@ -19,6 +19,7 @@ spec:
     spec:
       containers:
         - name: nginx
-          image: nginx:latest
+          image: mca-nginx-app:v1
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80

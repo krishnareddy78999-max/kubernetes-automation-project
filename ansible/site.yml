@@ -1,3 +1,4 @@
+
 ---
 - name: Automate Kubernetes Project
   hosts: local
@@ -5,42 +6,52 @@
   gather_facts: false
 
   tasks:
+
+    # Task 1: Check Docker installation
     - name: Check Docker installation
       command: docker --version
       register: docker_version
       changed_when: false
 
+    # Task 2: Display Docker version
     - name: Display Docker version
       debug:
         msg: "{{ docker_version.stdout }}"
 
+    # Task 3: Check kind installation
     - name: Check kind installation
       command: kind version
       register: kind_version
       changed_when: false
 
+    # Task 4: Display kind version
     - name: Display kind version
       debug:
         msg: "{{ kind_version.stdout }}"
 
+    # Task 5: Check kubectl installation
     - name: Check kubectl installation
       command: kubectl version --client
       register: kubectl_version
       changed_when: false
 
+    # Task 6: Display kubectl version
     - name: Display kubectl version
       debug:
         msg: "{{ kubectl_version.stdout }}"
 
+    # Task 7: Check existing kind clusters
     - name: Check existing kind clusters
       command: kind get clusters
       register: kind_clusters
       changed_when: false
 
+    # Task 8: Display existing clusters
     - name: Display existing kind clusters
       debug:
         var: kind_clusters.stdout_lines
 
+    # Task 9: Create Kubernetes cluster if missing
     - name: Create Kubernetes cluster
       command:
         argv:
@@ -53,10 +64,49 @@
           - "{{ playbook_dir }}/../kind-config.yaml"
       when: "'mca-project' not in kind_clusters.stdout_lines"
 
+    # Task 10: Wait for Kubernetes nodes
     - name: Wait for Kubernetes nodes to become Ready
       command: kubectl wait --for=condition=Ready nodes --all --timeout=180s
       changed_when: false
 
+    # Task 11: Build custom Docker image
+    - name: Build custom Nginx Docker image
+      command: docker build -t mca-nginx-app:v1 .
+      args:
+        chdir: "{{ playbook_dir }}/.."
+
+    # Task 12: Load custom image into all kind nodes
+    - name: Load custom image into Kubernetes nodes
+      command:
+        argv:
+          - kind
+          - load
+          - docker-image
+          - mca-nginx-app:v1
+          - --name
+          - mca-project
+
+    # Task 13: Verify custom image on all three nodes
+    - name: Verify custom image on Kubernetes nodes
+      command: docker exec {{ item }} crictl images
+      loop:
+        - mca-project-control-plane
+        - mca-project-worker
+        - mca-project-worker2
+      register: node_images
+      changed_when: false
+
+    - name: Assert custom image exists on every node
+      assert:
+        that:
+          - "'mca-nginx-app' in item.stdout"
+        success_msg: "Custom image verified on {{ item.item }}."
+        fail_msg: "Custom image missing on {{ item.item }}."
+      loop: "{{ node_images.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # Task 14: Deploy Nginx application
     - name: Deploy Nginx application
       command:
         argv:
@@ -67,6 +117,7 @@
       register: deployment_apply
       changed_when: "'created' in deployment_apply.stdout or 'configured' in deployment_apply.stdout"
 
+    # Task 15: Apply Nginx Service
     - name: Apply Nginx Service
       command:
         argv:
@@ -77,20 +128,23 @@
       register: service_apply
       changed_when: "'created' in service_apply.stdout or 'configured' in service_apply.stdout"
 
+    # Task 16: Wait for application rollout
     - name: Wait for Nginx deployment
       command: kubectl rollout status deployment/nginx-app --timeout=180s
       changed_when: false
 
+    # Task 17: Verify deployment
     - name: Verify Nginx deployment
       command: kubectl get deployments
       register: deployment_status
       changed_when: false
 
+    # Task 18: Display deployment status
     - name: Display deployment status
       debug:
         msg: "{{ deployment_status.stdout }}"
 
-    # Task 16: Get ready replica count
+    # Task 19: Get ready replica count
     - name: Get ready Nginx replica count
       command:
         argv:
@@ -103,7 +157,7 @@
       register: ready_replicas
       changed_when: false
 
-    # Task 17: Verify all five replicas
+    # Task 20: Verify five replicas
     - name: Verify five Nginx replicas are ready
       assert:
         that:
@@ -111,7 +165,7 @@
         success_msg: "SUCCESS: All five Nginx replicas are ready."
         fail_msg: "ERROR: Not all five Nginx replicas are ready."
 
-    # Task 18: Get Pod placement
+    # Task 21: Get Pod placement
     - name: Get Nginx Pod placement
       command:
         argv:
@@ -125,27 +179,42 @@
       register: pod_status
       changed_when: false
 
-    # Task 19: Display Pod placement
+    # Task 22: Display Pod placement
     - name: Display Nginx Pod placement
       debug:
         msg: "{{ pod_status.stdout }}"
 
-
-    # Task 20: Get Kubernetes node status
+    # Task 23: Get Kubernetes node status
     - name: Get Kubernetes node status
       command: kubectl get nodes
       register: node_status
       changed_when: false
 
-    # Task 21: Display Kubernetes node status
+    # Task 24: Display Kubernetes node status
     - name: Display Kubernetes node status
       debug:
         msg: "{{ node_status.stdout }}"
 
-    # Task 22: Verify all three nodes are Ready
+    # Task 25: Verify all three nodes are Ready
     - name: Verify all three Kubernetes nodes
       assert:
         that:
           - node_status.stdout_lines | select('search', ' Ready ') | list | length == 3
         success_msg: "SUCCESS: All three Kubernetes nodes are Ready."
         fail_msg: "ERROR: Not all three Kubernetes nodes are Ready."
+
+
+    # Task 26: Check application response
+    - name: Check Nginx application HTTP response
+      command: kubectl exec deployment/nginx-app -- curl -s http://localhost
+      register: app_response
+      changed_when: false
+
+    # Task 27: Verify custom webpage content
+    - name: Verify custom application webpage
+      assert:
+        that:
+          - "'Automated Multi-Node Kubernetes Cluster' in app_response.stdout"
+          - "'Successfully Deployed!' in app_response.stdout"
+        success_msg: "SUCCESS: Custom Nginx application is responding correctly."
+        fail_msg: "ERROR: Custom webpage content was not found."
