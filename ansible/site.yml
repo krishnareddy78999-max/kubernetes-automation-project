@@ -4,54 +4,123 @@
   hosts: local
   connection: local
   gather_facts: false
+  become: true
+
+  vars:
+    kind_version: "v0.33.0"
+    kubectl_version: "v1.37.2"
+    project_dir: "{{ playbook_dir }}/.."
 
   tasks:
 
-    # Task 1: Check Docker installation
+    # 1. Check Docker installation
     - name: Check Docker installation
       command: docker --version
-      register: docker_version
+      register: docker_check
       changed_when: false
+      failed_when: false
+      become: false
 
-    # Task 2: Display Docker version
+    - name: Stop if Docker is missing
+      fail:
+        msg: "Docker is required. Install Docker manually while preserving its storage configuration, then rerun this playbook."
+      when: docker_check.rc != 0
+
+    # 2. Check Docker daemon
+    - name: Check Docker daemon
+      command: docker info
+      register: docker_status
+      changed_when: false
+      failed_when: false
+      become: false
+
+    - name: Stop if Docker daemon is not running
+      fail:
+        msg: "Docker is installed but not running. Start Docker and rerun this playbook."
+      when: docker_status.rc != 0
+
     - name: Display Docker version
       debug:
-        msg: "{{ docker_version.stdout }}"
+        msg: "{{ docker_check.stdout }}"
 
-    # Task 3: Check kind installation
+    # 3. Check and install kind
     - name: Check kind installation
       command: kind version
-      register: kind_version
+      register: kind_check
       changed_when: false
+      failed_when: false
+      become: false
 
-    # Task 4: Display kind version
+    - name: Download kind binary
+      get_url:
+        url: "https://kind.sigs.k8s.io/dl/{{ kind_version }}/kind-linux-amd64"
+        dest: /tmp/kind
+        mode: "0755"
+      when: kind_check.rc != 0
+
+    - name: Install kind binary
+      copy:
+        src: /tmp/kind
+        dest: /usr/local/bin/kind
+        mode: "0755"
+        remote_src: true
+      when: kind_check.rc != 0
+
+    - name: Verify kind installation
+      command: kind version
+      register: kind_version_result
+      changed_when: false
+      become: false
+
     - name: Display kind version
       debug:
-        msg: "{{ kind_version.stdout }}"
+        msg: "{{ kind_version_result.stdout }}"
 
-    # Task 5: Check kubectl installation
+    # 4. Check and install kubectl
     - name: Check kubectl installation
       command: kubectl version --client
-      register: kubectl_version
+      register: kubectl_check
       changed_when: false
+      failed_when: false
+      become: false
 
-    # Task 6: Display kubectl version
+    - name: Download kubectl
+      get_url:
+        url: "https://dl.k8s.io/release/{{ kubectl_version }}/bin/linux/amd64/kubectl"
+        dest: /tmp/kubectl
+        mode: "0755"
+      when: kubectl_check.rc != 0
+
+    - name: Install kubectl
+      copy:
+        src: /tmp/kubectl
+        dest: /usr/local/bin/kubectl
+        mode: "0755"
+        remote_src: true
+      when: kubectl_check.rc != 0
+
+    - name: Verify kubectl installation
+      command: kubectl version --client
+      register: kubectl_version_result
+      changed_when: false
+      become: false
+
     - name: Display kubectl version
       debug:
-        msg: "{{ kubectl_version.stdout }}"
+        msg: "{{ kubectl_version_result.stdout }}"
 
-    # Task 7: Check existing kind clusters
+    # 5. Check existing kind clusters
     - name: Check existing kind clusters
       command: kind get clusters
       register: kind_clusters
       changed_when: false
+      become: false
 
-    # Task 8: Display existing clusters
-    - name: Display existing kind clusters
+    - name: Display existing clusters
       debug:
         var: kind_clusters.stdout_lines
 
-    # Task 9: Create Kubernetes cluster if missing
+    # 6. Create cluster if missing
     - name: Create Kubernetes cluster
       command:
         argv:
@@ -61,21 +130,24 @@
           - --name
           - mca-project
           - --config
-          - "{{ playbook_dir }}/../kind-config.yaml"
+          - "{{ project_dir }}/kind-config.yaml"
       when: "'mca-project' not in kind_clusters.stdout_lines"
+      become: false
 
-    # Task 10: Wait for Kubernetes nodes
+    # 7. Wait for Kubernetes nodes
     - name: Wait for Kubernetes nodes to become Ready
       command: kubectl wait --for=condition=Ready nodes --all --timeout=180s
       changed_when: false
+      become: false
 
-    # Task 11: Build custom Docker image
+    # 8. Build custom Docker image
     - name: Build custom Nginx Docker image
       command: docker build -t mca-nginx-app:v1 .
       args:
-        chdir: "{{ playbook_dir }}/.."
+        chdir: "{{ project_dir }}"
+      become: false
 
-    # Task 12: Load custom image into all kind nodes
+    # 9. Load image into all kind nodes
     - name: Load custom image into Kubernetes nodes
       command:
         argv:
@@ -85,8 +157,9 @@
           - mca-nginx-app:v1
           - --name
           - mca-project
+      become: false
 
-    # Task 13: Verify custom image on all three nodes
+    # 10. Verify image on all nodes
     - name: Verify custom image on Kubernetes nodes
       command: docker exec {{ item }} crictl images
       loop:
@@ -95,6 +168,7 @@
         - mca-project-worker2
       register: node_images
       changed_when: false
+      become: false
 
     - name: Assert custom image exists on every node
       assert:
@@ -106,45 +180,48 @@
       loop_control:
         label: "{{ item.item }}"
 
-    # Task 14: Deploy Nginx application
+    # 11. Deploy Nginx application
     - name: Deploy Nginx application
       command:
         argv:
           - kubectl
           - apply
           - -f
-          - "{{ playbook_dir }}/../deployment.yaml"
+          - "{{ project_dir }}/deployment.yaml"
       register: deployment_apply
       changed_when: "'created' in deployment_apply.stdout or 'configured' in deployment_apply.stdout"
+      become: false
 
-    # Task 15: Apply Nginx Service
+    # 12. Apply Nginx Service
     - name: Apply Nginx Service
       command:
         argv:
           - kubectl
           - apply
           - -f
-          - "{{ playbook_dir }}/../service.yaml"
+          - "{{ project_dir }}/service.yaml"
       register: service_apply
       changed_when: "'created' in service_apply.stdout or 'configured' in service_apply.stdout"
+      become: false
 
-    # Task 16: Wait for application rollout
+    # 13. Wait for application rollout
     - name: Wait for Nginx deployment
       command: kubectl rollout status deployment/nginx-app --timeout=180s
       changed_when: false
+      become: false
 
-    # Task 17: Verify deployment
+    # 14. Verify deployment
     - name: Verify Nginx deployment
       command: kubectl get deployments
       register: deployment_status
       changed_when: false
+      become: false
 
-    # Task 18: Display deployment status
     - name: Display deployment status
       debug:
         msg: "{{ deployment_status.stdout }}"
 
-    # Task 19: Get ready replica count
+    # 15. Verify five replicas
     - name: Get ready Nginx replica count
       command:
         argv:
@@ -156,46 +233,36 @@
           - jsonpath={.status.readyReplicas}
       register: ready_replicas
       changed_when: false
+      become: false
 
-    # Task 20: Verify five replicas
     - name: Verify five Nginx replicas are ready
       assert:
         that:
           - ready_replicas.stdout | int == 5
         success_msg: "SUCCESS: All five Nginx replicas are ready."
-        fail_msg: "ERROR: Not all five Nginx replicas are ready."
 
-    # Task 21: Get Pod placement
+    # 16. Display Pod placement
     - name: Get Nginx Pod placement
-      command:
-        argv:
-          - kubectl
-          - get
-          - pods
-          - -l
-          - app=nginx-app
-          - -o
-          - wide
+      command: kubectl get pods -l app=nginx-app -o wide
       register: pod_status
       changed_when: false
+      become: false
 
-    # Task 22: Display Pod placement
     - name: Display Nginx Pod placement
       debug:
         msg: "{{ pod_status.stdout }}"
 
-    # Task 23: Get Kubernetes node status
+    # 17. Verify Kubernetes nodes
     - name: Get Kubernetes node status
       command: kubectl get nodes
       register: node_status
       changed_when: false
+      become: false
 
-    # Task 24: Display Kubernetes node status
     - name: Display Kubernetes node status
       debug:
         msg: "{{ node_status.stdout }}"
 
-    # Task 25: Verify all three nodes are Ready
     - name: Verify all three Kubernetes nodes
       assert:
         that:
@@ -203,14 +270,13 @@
         success_msg: "SUCCESS: All three Kubernetes nodes are Ready."
         fail_msg: "ERROR: Not all three Kubernetes nodes are Ready."
 
-
-    # Task 26: Check application response
+    # 18. Verify application HTTP response
     - name: Check Nginx application HTTP response
       command: kubectl exec deployment/nginx-app -- curl -s http://localhost
       register: app_response
       changed_when: false
+      become: false
 
-    # Task 27: Verify custom webpage content
     - name: Verify custom application webpage
       assert:
         that:
