@@ -52,7 +52,7 @@ kubernetes-automation-project/
 
 ## Deployment
 
-### 1. Check installed tools
+### 1. Check Installed Tools
 
 ```bash
 docker --version
@@ -61,20 +61,20 @@ kind version
 kubectl version --client
 ```
 
-### 2. Create the Kubernetes cluster
+### 2. Create the Kubernetes Cluster
 
 ```bash
 kind create cluster --name mca-project --config kind-config.yaml
 ```
 
-### 3. Deploy the application
+### 3. Deploy the Application
 
 ```bash
 kubectl apply -f deployment.yaml
 kubectl apply -f service.yaml
 ```
 
-### 4. Verify the cluster
+### 4. Verify the Cluster
 
 ```bash
 kubectl get nodes
@@ -82,7 +82,7 @@ kubectl get pods -o wide
 kubectl get services
 ```
 
-### 5. Run Ansible automation
+### 5. Run Ansible Automation
 
 ```bash
 ansible-playbook -i ansible/inventory.ini ansible/site.yml
@@ -100,29 +100,3 @@ To change the replica count:
 kubectl scale deployment nginx-app --replicas=5
 ```
 
-## Access the Application
-
-Run:
-
-```bash
-kubectl port-forward service/nginx-app 8080:80
-```
-
-Open the following URL in your browser:
-
-http://localhost:8080
-
-## Verification Results
-
-- Three Kubernetes nodes successfully reached the Ready state.
-- Five Nginx Pods successfully reached the Running state.
-- Application deployment and service were verified.
-- Ansible successfully automated deployment and verification.
-
-## Author
-
-MCA Student Project
-
-## License
-
-This project is developed for academic purposes.
