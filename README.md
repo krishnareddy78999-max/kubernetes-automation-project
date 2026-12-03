@@ -91,7 +91,16 @@ The `kind-config.yaml` file defines:
 
 kind creates the cluster using Docker containers.
 
-### Step 2: Build the Custom Docker Image
+### Step 2: Check and Install Prerequisites Using Ansible
+
+The Ansible playbook:
+- Checks Docker installation and daemon status.
+- Checks kind installation and installs it if missing.
+- Checks kubectl installation and installs it if missing.
+- Checks whether the Kubernetes cluster already exists.
+- Creates the cluster if it does not exist.
+
+### Step 3: Build the Custom Docker Image
 
 The Dockerfile uses the Nginx base image and copies the custom webpage into the Nginx web directory.
 
@@ -99,53 +108,46 @@ The Dockerfile uses the Nginx base image and copies the custom webpage into the 
 docker build -t mca-nginx-app:v1 .
 ```
 
-### Step 3: Load the Image into Kubernetes Nodes
+### Step 4: Load the Image into Kubernetes Nodes
 
-The custom image is loaded into all three kind nodes.
+The custom image is loaded into all three kind nodes so Kubernetes can run the application without pulling it from an external registry.
 
-```bash
-kind load docker-image mca-nginx-app:v1 --name mca-project
-```
-
-This allows Kubernetes to run the application without pulling the image from an external registry.
-
-### Step 4: Deploy the Application
+### Step 5: Deploy the Application
 
 The `deployment.yaml` file defines a Kubernetes Deployment with five replicas.
 
-The `service.yaml` file exposes the application using a NodePort service.
+The `service.yaml` file exposes the application using a NodePort Service.
 
-### Step 5: Automate Using Ansible
+### Step 6: Verify the Deployment
 
-The Ansible playbook (`ansible/site.yml`) automates the following operations:
-
-1. Check Docker installation.
-2. Check kind installation.
-3. Check kubectl installation.
-4. Check existing kind clusters.
-5. Create the cluster if it does not exist.
-6. Wait for Kubernetes nodes to become Ready.
-7. Build the custom Docker image.
-8. Load the image into all three Kubernetes nodes.
-9. Verify image availability on every node.
-10. Deploy the Nginx application.
-11. Apply the Kubernetes Service.
-12. Wait for deployment rollout.
-13. Verify five ready replicas.
-14. Display Pod placement across worker nodes.
-15. Verify all three Kubernetes nodes.
-16. Check the application HTTP response and custom webpage content.
+Ansible automatically:
+1. Waits for the deployment rollout.
+2. Verifies that all five replicas are ready.
+3. Displays Pod placement across worker nodes.
+4. Checks that all three Kubernetes nodes are Ready.
+5. Checks the application HTTP response.
+6. Verifies the custom webpage content.
 
 ## 7. Prerequisites
 
-The following tools must be installed on the Ubuntu host before executing the playbook:
+
+The following tools are required on the Ubuntu host:
 
 - Docker
-- kind
-- kubectl
 - Ansible
+- Internet connection (required when downloading missing tools)
 
-The current playbook checks these prerequisites; it does not install them automatically.
+### Automated Prerequisite Handling
+
+The Ansible playbook checks the required tools before starting the deployment.
+
+- **Docker:** Checks whether Docker is installed and its daemon is running. Docker must be installed manually.
+- **kind:** Automatically downloads and installs kind if it is missing.
+- **kubectl:** Automatically downloads and installs kubectl if it is missing.
+
+The playbook uses Ansible to automate the remaining cluster creation, image building, deployment and verification operations.
+
+**Note:** Docker installation is kept manual to preserve the existing Docker storage configuration.
 
 ## 8. How to Run the Project
 
