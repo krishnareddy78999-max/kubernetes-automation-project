@@ -1,0 +1,416 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kubernetes Live Dashboard</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            background: #101827;
+            color: #e5e7eb;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        h1 { margin: 0 0 8px; color: #60a5fa; }
+        h2 { font-size: 19px; margin-top: 0; }
+
+        .muted { color: #9ca3af; font-size: 13px; }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: 0;
+            padding: 11px 18px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        button:hover { background: #1d4ed8; }
+
+        .status { font-weight: bold; color: #34d399; }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+
+        .card, .panel {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+        }
+
+        .card p {
+            margin: 0 0 10px;
+            color: #9ca3af;
+        }
+
+        .number {
+            font-size: 30px;
+            font-weight: bold;
+            color: #60a5fa;
+        }
+
+        .sections {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 18px;
+        }
+
+        .panel { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 12px 9px;
+            border-bottom: 1px solid #334155;
+            text-align: left;
+        }
+
+        th { color: #93c5fd; }
+
+        .ready, .running, .online {
+            color: #34d399;
+            font-weight: bold;
+        }
+
+        .not-ready, .offline {
+            color: #f87171;
+            font-weight: bold;
+        }
+
+        .health-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+        }
+
+        .health-item {
+            background: #101827;
+            padding: 16px;
+            border-radius: 8px;
+        }
+
+        .health-label {
+            color: #9ca3af;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .health-value {
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        #error {
+            color: #f87171;
+            margin: 15px 0;
+        }
+
+        footer {
+            margin-top: 25px;
+            color: #9ca3af;
+            font-size: 12px;
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 14px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <h1>Kubernetes Live Dashboard</h1>
+        <div class="muted">Automated Multi-Node Kubernetes Cluster</div>
+        <p>Connection: <span id="connection" class="status">Checking...</span></p>
+    </div>
+
+    <button onclick="refreshDashboard()">Refresh Data</button>
+</header>
+
+<div id="error"></div>
+
+<section class="cards">
+    <div class="card">
+        <p>Total Nodes</p>
+        <div class="number" id="totalNodes">--</div>
+    </div>
+
+    <div class="card">
+        <p>Ready Nodes</p>
+        <div class="number" id="readyNodes">--</div>
+    </div>
+
+    <div class="card">
+        <p>Total Pods</p>
+        <div class="number" id="totalPods">--</div>
+    </div>
+
+    <div class="card">
+        <p>Running Pods</p>
+        <div class="number" id="runningPods">--</div>
+    </div>
+
+    <div class="card">
+        <p>Deployments</p>
+        <div class="number" id="totalDeployments">--</div>
+    </div>
+</section>
+
+<!-- Application Health Monitor -->
+<section class="panel" style="margin-bottom:18px;">
+    <h2>Application Health Monitor</h2>
+    <p class="muted">Live HTTP health check of the Nginx application</p>
+
+    <div class="health-grid">
+        <div class="health-item">
+            <div class="health-label">Application Status</div>
+            <div class="health-value" id="appStatus">Checking...</div>
+        </div>
+
+        <div class="health-item">
+            <div class="health-label">HTTP Status Code</div>
+            <div class="health-value" id="httpStatus">--</div>
+        </div>
+
+        <div class="health-item">
+            <div class="health-label">Response Time</div>
+            <div class="health-value" id="responseTime">--</div>
+        </div>
+
+        <div class="health-item">
+            <div class="health-label">Last Health Check</div>
+            <div class="health-value" id="healthTime" style="font-size:14px;">--</div>
+        </div>
+    </div>
+</section>
+
+<div class="sections">
+
+    <section class="panel">
+        <h2>Kubernetes Nodes</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Node Name</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="nodesTable"></tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h2>Deployments</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Namespace</th>
+                    <th>Ready</th>
+                    <th>Desired</th>
+                </tr>
+            </thead>
+            <tbody id="deploymentsTable"></tbody>
+        </table>
+    </section>
+
+</div>
+
+<section class="panel" style="margin-top:18px;">
+    <h2>Pod Details</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Pod Name</th>
+                <th>Namespace</th>
+                <th>Status</th>
+                <th>Node</th>
+                <th>Container Image</th>
+            </tr>
+        </thead>
+        <tbody id="podsTable"></tbody>
+    </table>
+</section>
+
+<footer>
+    Last updated: <span id="lastUpdated">Waiting for data...</span>
+    <br><br>
+    Data source: Kubernetes API and HTTP Health Check |
+    Automatic refresh: 10 seconds
+</footer>
+
+<script>
+    function addCell(row, value, className = "") {
+        const cell = document.createElement("td");
+        cell.textContent = value ?? "-";
+        if (className) cell.className = className;
+        row.appendChild(cell);
+    }
+
+    async function loadDashboard() {
+        const connection = document.getElementById("connection");
+        const error = document.getElementById("error");
+
+        try {
+            connection.textContent = "Connecting...";
+            error.textContent = "";
+
+            const response = await fetch("/api/cluster", {
+                cache: "no-store"
+            });
+
+            if (!response.ok) {
+                throw new Error("Kubernetes API returned HTTP " + response.status);
+            }
+
+            const data = await response.json();
+
+            document.getElementById("totalNodes").textContent =
+                data.cluster.total_nodes;
+
+            document.getElementById("readyNodes").textContent =
+                data.cluster.ready_nodes;
+
+            document.getElementById("totalPods").textContent =
+                data.cluster.total_pods;
+
+            document.getElementById("runningPods").textContent =
+                data.cluster.running_pods;
+
+            document.getElementById("totalDeployments").textContent =
+                data.cluster.total_deployments;
+
+            const nodesTable = document.getElementById("nodesTable");
+            nodesTable.replaceChildren();
+
+            data.nodes.forEach(node => {
+                const row = document.createElement("tr");
+                addCell(row, node.name);
+                addCell(
+                    row,
+                    node.status,
+                    node.status === "Ready" ? "ready" : "not-ready"
+                );
+                nodesTable.appendChild(row);
+            });
+
+            const deploymentsTable =
+                document.getElementById("deploymentsTable");
+
+            deploymentsTable.replaceChildren();
+
+            data.deployments.forEach(deployment => {
+                const row = document.createElement("tr");
+                addCell(row, deployment.name);
+                addCell(row, deployment.namespace);
+                addCell(row, deployment.ready);
+                addCell(row, deployment.desired);
+                deploymentsTable.appendChild(row);
+            });
+
+            const podsTable = document.getElementById("podsTable");
+            podsTable.replaceChildren();
+
+            data.pods.forEach(pod => {
+                const row = document.createElement("tr");
+
+                addCell(row, pod.name);
+                addCell(row, pod.namespace);
+                addCell(
+                    row,
+                    pod.status,
+                    pod.status === "Running" ? "running" : "not-ready"
+                );
+                addCell(row, pod.node);
+                addCell(row, pod.containers.join(", "));
+
+                podsTable.appendChild(row);
+            });
+
+            connection.textContent = "Connected";
+            connection.className = "status";
+
+            document.getElementById("lastUpdated").textContent =
+                new Date(data.timestamp).toLocaleString();
+
+        } catch (err) {
+            connection.textContent = "Disconnected";
+            connection.className = "not-ready";
+            error.textContent = "Unable to retrieve cluster data: " + err.message;
+        }
+    }
+
+    async function loadApplicationHealth() {
+        const status = document.getElementById("appStatus");
+
+        try {
+            const response = await fetch("/api/application-health", {
+                cache: "no-store"
+            });
+
+            const data = await response.json();
+
+            status.textContent = data.status;
+            status.className = "health-value " +
+                (data.status === "Online" ? "online" : "offline");
+
+            document.getElementById("httpStatus").textContent =
+                data.http_status ?? "--";
+
+            document.getElementById("responseTime").textContent =
+                data.response_time_ms !== undefined
+                    ? data.response_time_ms + " ms"
+                    : "--";
+
+            document.getElementById("healthTime").textContent =
+                data.checked_at
+                    ? new Date(data.checked_at).toLocaleString()
+                    : "--";
+
+        } catch (error) {
+            status.textContent = "Offline";
+            status.className = "health-value offline";
+            document.getElementById("httpStatus").textContent = "--";
+            document.getElementById("responseTime").textContent = "--";
+            document.getElementById("healthTime").textContent = "--";
+        }
+    }
+
+    function refreshDashboard() {
+        loadDashboard();
+        loadApplicationHealth();
+    }
+
+    refreshDashboard();
+    setInterval(refreshDashboard, 10000);
+</script>
+
+</body>
+</html>
+

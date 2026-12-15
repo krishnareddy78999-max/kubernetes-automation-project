@@ -1,13 +1,259 @@
+
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>MCA Kubernetes Project</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes Project Dashboard</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: #f8fafc;
+}
+
+header {
+    background: #1e293b;
+    padding: 22px 8%;
+    border-bottom: 1px solid #334155;
+}
+
+header h1 {
+    color: #38bdf8;
+    font-size: 25px;
+}
+
+header p {
+    color: #94a3b8;
+    margin-top: 7px;
+}
+
+.container {
+    width: 84%;
+    margin: 35px auto;
+}
+
+.welcome {
+    margin-bottom: 30px;
+}
+
+.welcome h2 {
+    font-size: 27px;
+    margin-bottom: 10px;
+}
+
+.welcome p {
+    color: #94a3b8;
+    line-height: 1.6;
+}
+
+.status {
+    display: inline-block;
+    background: #064e3b;
+    color: #6ee7b7;
+    padding: 8px 15px;
+    border-radius: 20px;
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+.section-title {
+    margin: 30px 0 18px;
+    font-size: 20px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 20px;
+}
+
+.card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 24px;
+    transition: transform 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+}
+
+.card h3 {
+    color: #94a3b8;
+    font-size: 15px;
+    margin-bottom: 15px;
+}
+
+.number {
+    color: #38bdf8;
+    font-size: 32px;
+    font-weight: bold;
+}
+
+.card p {
+    color: #94a3b8;
+    margin-top: 10px;
+    font-size: 13px;
+}
+
+.details {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 24px;
+    line-height: 2.2;
+}
+
+.details strong {
+    color: #38bdf8;
+}
+
+.node {
+    color: #6ee7b7;
+}
+
+button {
+    margin-top: 20px;
+    padding: 12px 22px;
+    border: none;
+    border-radius: 7px;
+    background: #0284c7;
+    color: white;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+button:hover {
+    background: #0369a1;
+}
+
+#message {
+    margin-top: 15px;
+    color: #6ee7b7;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    margin-top: 45px;
+    color: #64748b;
+    border-top: 1px solid #334155;
+}
+
+@media(max-width: 600px) {
+    .container {
+        width: 90%;
+    }
+
+    header {
+        padding: 20px 5%;
+    }
+}
+</style>
 </head>
+
 <body>
-    <h1>Automated Multi-Node Kubernetes Cluster</h1>
-    <h2>Successfully Deployed!</h2>
-    <p>Custom Docker Image: mca-nginx-app:v1</p>
-    <p>Orchestrated using Kubernetes and kind.</p>
-    <p>Automated using Ansible.</p>
+
+<header>
+    <h1>☸ Kubernetes Dashboard</h1>
+    <p>Automated Multi-Node Cluster Management</p>
+</header>
+
+<div class="container">
+
+    <section class="welcome">
+        <h2>Welcome to the Project Dashboard</h2>
+        <p>
+            Monitor the deployment of our custom Nginx application
+            using Docker, Kubernetes and Ansible automation.
+        </p>
+        <span class="status">● Project Deployment Successful</span>
+    </section>
+
+    <h2 class="section-title">Cluster Overview</h2>
+
+    <div class="grid">
+
+        <div class="card">
+            <h3>Total Kubernetes Nodes</h3>
+            <div class="number">3</div>
+            <p>1 Control Plane + 2 Workers</p>
+        </div>
+
+        <div class="card">
+            <h3>Application Replicas</h3>
+            <div class="number">5</div>
+            <p>NGINX Pods Deployed</p>
+        </div>
+
+        <div class="card">
+            <h3>Docker Image</h3>
+            <div class="number">v1</div>
+            <p>mca-nginx-app</p>
+        </div>
+
+        <div class="card">
+            <h3>Automation</h3>
+            <div class="number">✓</div>
+            <p>Ansible Playbook</p>
+        </div>
+
+    </div>
+
+    <h2 class="section-title">Kubernetes Nodes</h2>
+
+    <div class="details">
+        <p>● <strong>Control Plane:</strong>
+            <span class="node">Ready</span>
+        </p>
+        <p>● <strong>Worker Node 1:</strong>
+            <span class="node">Ready</span>
+        </p>
+        <p>● <strong>Worker Node 2:</strong>
+            <span class="node">Ready</span>
+        </p>
+    </div>
+
+    <h2 class="section-title">Technology Stack</h2>
+
+    <div class="details">
+        <p><strong>Containerization:</strong> Docker</p>
+        <p><strong>Orchestration:</strong> Kubernetes</p>
+        <p><strong>Cluster Tool:</strong> kind</p>
+        <p><strong>Automation:</strong> Ansible</p>
+        <p><strong>Web Server:</strong> Nginx</p>
+    </div>
+
+    <button onclick="showMessage()">
+        Check Project Status
+    </button>
+
+    <p id="message"></p>
+
+</div>
+
+<footer>
+    MCA Project | Automated Multi-Node Kubernetes Cluster
+    <br>
+    Built with Docker, Kubernetes and Ansible
+</footer>
+
+<script>
+function showMessage() {
+    document.getElementById("message").innerText =
+        "Dashboard is running successfully!";
+}
+</script>
+
 </body>
 </html>
+
