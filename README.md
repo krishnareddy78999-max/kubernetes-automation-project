@@ -32,6 +32,9 @@ A custom Nginx web application is deployed with five replicas to demonstrate con
 | kubectl | Kubernetes cluster management |
 | Nginx | Web application server |
 | Ubuntu | Host operating system |
+| python |Dashboard backend programming|
+| Flask | Web-based Kubernetes monitoring dashboard|
+| Kubernetes Python Client| Retrieves Kubernetes cluster information and events|
 
 ## 4. Project Architecture
 
@@ -65,13 +68,16 @@ The project uses kind to create three Kubernetes nodes as Docker containers.
 **Note:** The three Kubernetes nodes are Docker containers managed by kind. They are not separate physical machines.
 
 ## 5. Project Structure
-
-```text
 kubernetes-project/
 │
 ├── ansible/
 │   ├── inventory.ini
 │   └── site.yml
+│
+├── dashboard/
+│   ├── app.py
+│   └── templates/
+│       └── index.html
 │
 ├── Dockerfile
 ├── index.html
@@ -217,6 +223,16 @@ Open the following address in a browser:
 
 ```text
 http://localhost:8080
+
+DashBoard Verification
+# Start the monitoring dashboard
+source dashboard-env/bin/activate
+python -m dashboard.app
+open
+http://127.0.0.1:5000
+Test the event API:
+curl http://127.0.0.1:5000/api/events
+Note: The Flask dashboard's application health check also requires the Nginx port-forward on port 18080 to be running.
 ```
 
 ## 10. Expected Results
