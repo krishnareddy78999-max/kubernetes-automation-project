@@ -210,6 +210,46 @@
     </div>
 </section>
 
+
+<section class="panel" style="margin-bottom:18px;">
+    <h2>Pod Health Summary</h2>
+    <div class="health-grid" id="podHealthGrid">
+        <div class="health-item">
+            <div class="health-label">Running Pods</div>
+            <div class="health-value online" id="healthRunningPods">--</div>
+        </div>
+        <div class="health-item">
+            <div class="health-label">Pending Pods</div>
+            <div class="health-value" id="healthPendingPods">--</div>
+        </div>
+        <div class="health-item">
+            <div class="health-label">Failed Pods</div>
+            <div class="health-value offline" id="healthFailedPods">--</div>
+        </div>
+        <div class="health-item">
+            <div class="health-label">Unassigned Pods</div>
+            <div class="health-value" id="healthUnassignedPods">--</div>
+        </div>
+    </div>
+</section>
+
+<section class="panel" style="margin-bottom:18px;">
+    <h2>Node-wise Pod Distribution</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Node</th>
+                <th>Role</th>
+                <th>Total</th>
+                <th>Running</th>
+                <th>Pending</th>
+                <th>Failed</th>
+            </tr>
+        </thead>
+        <tbody id="distributionTable"></tbody>
+    </table>
+</section>
+
 <div class="sections">
 
     <section class="panel">
@@ -218,6 +258,7 @@
             <thead>
                 <tr>
                     <th>Node Name</th>
+                    <th>Role</th>
                     <th>Status</th>
                 </tr>
             </thead>
@@ -234,6 +275,8 @@
                     <th>Namespace</th>
                     <th>Ready</th>
                     <th>Desired</th>
+                    <th>Available</th>
+                    <th>Health</th>
                 </tr>
             </thead>
             <tbody id="deploymentsTable"></tbody>
@@ -256,6 +299,27 @@
         </thead>
         <tbody id="podsTable"></tbody>
     </table>
+</section>
+
+
+<section class="panel" style="margin-top:18px;">
+    <h2>Kubernetes Event Monitoring</h2>
+    <p id="eventSummary">Loading Kubernetes events...</p>
+    <div style="overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Reason</th>
+                    <th>Resource</th>
+                    <th>Namespace</th>
+                    <th>Message</th>
+                    <th>Timestamp</th>
+                </tr>
+            </thead>
+            <tbody id="eventsTable"></tbody>
+        </table>
+    </div>
 </section>
 
 <footer>
@@ -306,12 +370,45 @@
             document.getElementById("totalDeployments").textContent =
                 data.cluster.total_deployments;
 
+            // Update pod health summary
+            document.getElementById("healthRunningPods").textContent =
+                data.cluster.running_pods;
+
+            document.getElementById("healthPendingPods").textContent =
+                data.cluster.pending_pods;
+
+            document.getElementById("healthFailedPods").textContent =
+                data.cluster.failed_pods;
+
+            document.getElementById("healthUnassignedPods").textContent =
+                data.cluster.unassigned_pods;
+
+            // Update node-wise pod distribution
+            const distributionTable =
+                document.getElementById("distributionTable");
+
+            distributionTable.replaceChildren();
+
+            data.pod_distribution.forEach(item => {
+                const row = document.createElement("tr");
+
+                addCell(row, item.node);
+                addCell(row, item.role);
+                addCell(row, item.total);
+                addCell(row, item.running, "running");
+                addCell(row, item.pending);
+                addCell(row, item.failed);
+
+                distributionTable.appendChild(row);
+            });
+
             const nodesTable = document.getElementById("nodesTable");
             nodesTable.replaceChildren();
 
             data.nodes.forEach(node => {
                 const row = document.createElement("tr");
                 addCell(row, node.name);
+                addCell(row, node.role);
                 addCell(
                     row,
                     node.status,
@@ -331,6 +428,8 @@
                 addCell(row, deployment.namespace);
                 addCell(row, deployment.ready);
                 addCell(row, deployment.desired);
+                addCell(row, deployment.available);
+                addCell(row, deployment.health_percentage + "%");
                 deploymentsTable.appendChild(row);
             });
 
@@ -402,9 +501,59 @@
         }
     }
 
+
+    async function loadEvents() {
+        const table = document.getElementById("eventsTable");
+        const summary = document.getElementById("eventSummary");
+
+        try {
+            const response = await fetch("/api/events", {
+                cache: "no-store"
+            });
+
+            if (!response.ok) {
+                throw new Error("HTTP " + response.status);
+            }
+
+            const data = await response.json();
+            table.replaceChildren();
+
+            data.events.forEach(event => {
+                const row = document.createElement("tr");
+
+                addCell(
+                    row,
+                    event.type,
+                    event.type === "Warning" ? "not-ready" : "ready"
+                );
+                addCell(row, event.reason);
+                addCell(row, event.resource_kind + "/" + event.resource_name);
+                addCell(row, event.namespace);
+                addCell(row, event.message);
+                addCell(
+                    row,
+                    event.timestamp
+                        ? new Date(event.timestamp).toLocaleString()
+                        : "-"
+                );
+
+                table.appendChild(row);
+            });
+
+            summary.textContent =
+                "Showing " + data.events.length +
+                " of " + data.total_events + " Kubernetes events.";
+
+        } catch (error) {
+            summary.textContent =
+                "Unable to load Kubernetes events: " + error.message;
+        }
+    }
+
     function refreshDashboard() {
         loadDashboard();
         loadApplicationHealth();
+        loadEvents();
     }
 
     refreshDashboard();

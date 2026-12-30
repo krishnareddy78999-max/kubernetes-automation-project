@@ -277,10 +277,10 @@
       changed_when: false
       become: false
 
-    - name: Verify custom application webpage
+    - name:    Verify custom application webpage
       assert:
         that:
-          - "'Automated Multi-Node Kubernetes Cluster' in app_response.stdout"
-          - "'Successfully Deployed!' in app_response.stdout"
-        success_msg: "SUCCESS: Custom Nginx application is responding correctly."
-        fail_msg: "ERROR: Custom webpage content was not found."
+          - "'Kubernetes Project Dashboard' in app_response.stdout"
+          - "'Automated Multi-Node Cluster Management' in app_response.stdout"
+        success_msg: "SUCCESS: Custom Kubernetes dashboard webpage is responding correctly."
+        fail_msg: "ERROR: Custom dashboard webpage content was not found."
